@@ -14,7 +14,10 @@ class StoreLaundryOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'customer_name'     => ['required', 'string', 'max:100'],
+            // Blocks numbers, symbols, and spam text in names.
+            // Only allows letters, spaces, periods, and hyphens.
+            'customer_name'     => ['required', 'string', 'max:100', 'regex:/^[a-zA-Z\s\.\-]+$/'],
+            
             'contact_number'    => ['required', 'string', 'regex:/^[+0-9() .-]{10,20}$/'],
             'pickup_date'       => ['required', 'date', 'after_or_equal:today'],
             'payment_status'    => ['nullable', 'in:Unpaid,Paid'],
@@ -22,18 +25,23 @@ class StoreLaundryOrderRequest extends FormRequest
 
             'items'                     => ['required', 'array', 'min:1'],
             'items.*.service_type_id'   => ['required', 'exists:service_types,id'],
-            'items.*.weight_kg'         => ['required', 'numeric', 'min:0.1', 'max:999999.99'],
+            
+            // Max weight is now strictly 100kg per item
+            'items.*.weight_kg'         => ['required', 'numeric', 'min:0.1', 'max:100'], 
         ];
     }
 
     public function messages(): array
     {
         return [
+            'customer_name.regex'        => 'The customer name may only contain letters, spaces, and hyphens.',
             'contact_number.regex'       => 'Enter a valid contact number using 10–11 digits.',
             'pickup_date.after_or_equal' => 'Pickup date cannot be in the past.',
             'items.required'             => 'At least one service item is required.',
             'items.*.weight_kg.min'      => 'Weight must be greater than 0.',
-            'items.*.weight_kg.max'      => 'That weight is too large to be a valid laundry order.',
+            
+            // Updated error message to reflect the 100kg limit
+            'items.*.weight_kg.max'      => 'Weight cannot exceed 100 kg per item.', 
         ];
     }
 }
