@@ -3,7 +3,7 @@ import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { ClipboardList, LayoutGrid, Plus } from 'lucide-react';
+import { ClipboardList, LayoutGrid, Plus, Truck } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const mainNavItems: NavItem[] = [
@@ -21,6 +21,11 @@ const mainNavItems: NavItem[] = [
         title: 'Create order',
         url: '/create-order',
         icon: Plus,
+    },
+    {
+        title: 'Deliveries',
+        url: '/deliveries',
+        icon: Truck,
     },
 ];
 

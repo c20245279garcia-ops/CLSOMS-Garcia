@@ -27,7 +27,28 @@ class StoreLaundryOrderRequest extends FormRequest
             'items.*.service_type_id'   => ['required', 'exists:service_types,id'],
             
             // Max weight is now strictly 100kg per item
-            'items.*.weight_kg'         => ['required', 'numeric', 'min:0.1', 'max:100'], 
+            'items.*.weight_kg'         => [
+                'required',
+                'numeric',
+                'min:0.1',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (!is_numeric($value)) {
+                        return;
+                    }
+
+                    $weight = (float) $value;
+                    if (is_finite($weight) && $weight <= 100) {
+                        return;
+                    }
+
+                    if (str_contains((string) $value, 'e') || str_contains((string) $value, 'E')) {
+                        $fail('That weight is too large to be a valid laundry order.');
+                        return;
+                    }
+
+                    $fail('This order amount is too high to be valid. Please enter a realistic laundry weight.');
+                },
+            ],
         ];
     }
 
@@ -41,7 +62,7 @@ class StoreLaundryOrderRequest extends FormRequest
             'items.*.weight_kg.min'      => 'Weight must be greater than 0.',
             
             // Updated error message to reflect the 100kg limit
-            'items.*.weight_kg.max'      => 'Weight cannot exceed 100 kg per item.', 
+            'items.*.weight_kg.max'      => 'Weight cannot exceed 100 kg per item.',
         ];
     }
 }

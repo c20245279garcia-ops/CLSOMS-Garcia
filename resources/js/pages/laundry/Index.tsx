@@ -17,7 +17,19 @@ interface Order {
 }
 
 interface IndexProps {
-    orders: Order[];
+    orders: {
+        data: Order[];
+        links: {
+            url: string | null;
+            label: string;
+            active: boolean;
+        }[];
+        current_page: number;
+        last_page: number;
+        prev_page_url: string | null;
+        next_page_url: string | null;
+        total: number;
+    };
 }
 
 const statusStyles: Record<string, string> = {
@@ -79,13 +91,13 @@ export default function Index({ orders }: IndexProps) {
                             <div>
                                 <CardTitle className="text-base">All orders</CardTitle>
                                 <CardDescription>
-                                    {orders.length} {orders.length === 1 ? 'order' : 'orders'} in your system
+                                    {orders.total} {orders.total === 1 ? 'order' : 'orders'} in your system
                                 </CardDescription>
                             </div>
                         </div>
                     </CardHeader>
                     <CardContent className="p-0">
-                        {orders.length === 0 ? (
+                        {orders.data.length === 0 ? (
                             <div className="flex flex-col items-center px-6 py-16 text-center">
                                 <div className="bg-muted text-muted-foreground mb-4 rounded-full p-4">
                                     <ClipboardList aria-hidden="true" className="size-7" />
@@ -102,43 +114,66 @@ export default function Index({ orders }: IndexProps) {
                                 </Button>
                             </div>
                         ) : (
-                            <div className="overflow-x-auto">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead className="pl-6">Order</TableHead>
-                                            <TableHead>Customer</TableHead>
-                                            <TableHead>Status</TableHead>
-                                            <TableHead>Total</TableHead>
-                                            <TableHead className="pr-6 text-right">Date created</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {orders.map((order) => {
-                                            const status = order.status?.trim() || 'Pending';
-                                            const statusClass = statusStyles[status.toLowerCase()] ?? 'border-muted bg-muted text-muted-foreground';
+                            <>
+                                <div className="overflow-x-auto">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead className="pl-6">Order</TableHead>
+                                                <TableHead>Customer</TableHead>
+                                                <TableHead>Status</TableHead>
+                                                <TableHead>Total</TableHead>
+                                                <TableHead className="pr-6 text-right">Date created</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {orders.data.map((order) => {
+                                                const status = order.status?.trim() || 'Pending';
+                                                const statusClass = statusStyles[status.toLowerCase()] ?? 'border-muted bg-muted text-muted-foreground';
 
-                                            return (
-                                                <TableRow key={order.order_id ?? order.id}>
-                                                    <TableCell className="pl-6 font-medium">#{order.order_id ?? order.id}</TableCell>
-                                                    <TableCell>{order.customer?.name || 'Unknown customer'}</TableCell>
-                                                    <TableCell>
-                                                        <Badge variant="outline" className={statusClass}>
-                                                            {status}
-                                                        </Badge>
-                                                    </TableCell>
-                                                    <TableCell className="tabular-nums">
-                                                        {formatCurrency(order.grand_total ?? order.total_amount)}
-                                                    </TableCell>
-                                                    <TableCell className="text-muted-foreground pr-6 text-right">
-                                                        {formatDate(order.created_at)}
-                                                    </TableCell>
-                                                </TableRow>
-                                            );
-                                        })}
-                                    </TableBody>
-                                </Table>
-                            </div>
+                                                return (
+                                                    <TableRow key={order.order_id ?? order.id}>
+                                                        <TableCell className="pl-6 font-medium">#{order.order_id ?? order.id}</TableCell>
+                                                        <TableCell>{order.customer?.name || 'Unknown customer'}</TableCell>
+                                                        <TableCell>
+                                                            <Badge variant="outline" className={statusClass}>
+                                                                {status}
+                                                            </Badge>
+                                                        </TableCell>
+                                                        <TableCell className="tabular-nums">
+                                                            {formatCurrency(order.grand_total ?? order.total_amount)}
+                                                        </TableCell>
+                                                        <TableCell className="text-muted-foreground pr-6 text-right">
+                                                            {formatDate(order.created_at)}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            })}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                                {orders.last_page > 1 && (
+                                    <div className="flex items-center justify-between border-t px-5 py-4 sm:px-6">
+                                        <Button asChild variant="outline" size="sm" disabled={!orders.prev_page_url}>
+                                            {orders.prev_page_url ? (
+                                                <Link href={orders.prev_page_url} preserveScroll>Previous</Link>
+                                            ) : (
+                                                <span>Previous</span>
+                                            )}
+                                        </Button>
+                                        <span className="text-muted-foreground text-sm">
+                                            Page {orders.current_page} of {orders.last_page}
+                                        </span>
+                                        <Button asChild variant="outline" size="sm" disabled={!orders.next_page_url}>
+                                            {orders.next_page_url ? (
+                                                <Link href={orders.next_page_url} preserveScroll>Next</Link>
+                                            ) : (
+                                                <span>Next</span>
+                                            )}
+                                        </Button>
+                                    </div>
+                                )}
+                            </>
                         )}
                     </CardContent>
                 </Card>

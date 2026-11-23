@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { ArrowRight, ClipboardList, Plus, Shirt } from 'lucide-react';
+import { ArrowRight, ClipboardList, Plus, Shirt, Truck } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -74,6 +74,24 @@ export default function Dashboard() {
                                 <Button asChild variant="outline" size="sm">
                                     <Link href="/create-order">
                                         Start an order <ArrowRight aria-hidden="true" />
+                                    </Link>
+                                </Button>
+                            </CardContent>
+                        </Card>
+                        <Card className="hover:border-primary/30 transition-colors">
+                            <CardHeader className="flex flex-row items-start justify-between space-y-0">
+                                <div className="space-y-1.5">
+                                    <CardTitle className="text-base">Deliveries</CardTitle>
+                                    <CardDescription>Track delivery dates and update each order status.</CardDescription>
+                                </div>
+                                <div className="bg-primary/10 text-primary rounded-lg p-2">
+                                    <Truck aria-hidden="true" className="size-5" />
+                                </div>
+                            </CardHeader>
+                            <CardContent>
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href="/deliveries">
+                                        Manage deliveries <ArrowRight aria-hidden="true" />
                                     </Link>
                                 </Button>
                             </CardContent>

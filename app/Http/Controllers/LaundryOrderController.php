@@ -24,10 +24,12 @@ class LaundryOrderController extends Controller
 
     public function index()
     {
-        $orders = LaundryOrder::with(['customer', 'delivery'])->latest()->get();
+        $orders = LaundryOrder::with(['customer', 'delivery', 'orderDetails.serviceType'])
+            ->latest()
+            ->paginate(15);
 
         return Inertia::render('laundry/Index', [
-            'orders' => $orders
+            'orders' => $orders,
         ]);
     }
 

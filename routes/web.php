@@ -3,12 +3,15 @@
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\LaundryOrderController;
+use App\Http\Controllers\DeliveryController;
 
 // Added the ->name() here
 Route::get('/create-order', [LaundryOrderController::class, 'create'])->name('orders.create');
 
 Route::post('/orders', [LaundryOrderController::class, 'store'])->name('orders.store');
 Route::get('/orders-list', [LaundryOrderController::class, 'index'])->name('orders.index');
+Route::get('/deliveries', [DeliveryController::class, 'indexPage'])->name('deliveries.index');
+Route::patch('/deliveries/{delivery}', [DeliveryController::class, 'updatePage'])->name('deliveries.update');
 
 Route::get('/', function () {
     return Inertia::render('welcome');

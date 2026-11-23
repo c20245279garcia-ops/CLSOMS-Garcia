@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Repositories\LaundryOrderRepository;
+use App\Models\LaundryOrder; // <-- Added this import
 use App\Models\Customer;
 use App\Models\ServiceType;
 use Carbon\Carbon;
@@ -15,12 +15,7 @@ class LaundryOrderService
     public const EXPRESS_SERVICE_FEE = 150.00;
     private const MAX_ORDER_AMOUNT = 99999999.99;
 
-    protected $orderRepository;
-
-    public function __construct(LaundryOrderRepository $orderRepository)
-    {
-        $this->orderRepository = $orderRepository;
-    }
+    // <-- REMOVED: protected $orderRepository; and the __construct() method
 
     public function processNewOrder(array $validatedData)
     {
@@ -69,7 +64,8 @@ class LaundryOrderService
                 ]);
             }
 
-            $order = $this->orderRepository->createOrder([
+            // <-- CHANGED: Calls the local method instead of the repository
+            $order = $this->createOrder([
                 'customer_id' => $customer->id,
                 'status' => 'pending',
                 'pickup_date' => $validatedData['pickup_date'],
@@ -89,6 +85,22 @@ class LaundryOrderService
 
             return $order->load(['customer', 'orderDetails.serviceType', 'delivery']);
         });
+    }
+
+    // ==========================================
+    // NEW METHOD PASTED HERE
+    // ==========================================
+    public function createOrder(array $orderData, array $itemsData): LaundryOrder
+    {
+        // 1. Create the main order
+        $order = LaundryOrder::create($orderData);
+
+        // 2. Loop through the items and create the order details
+        foreach ($itemsData as $item) {
+            $order->orderDetails()->create($item);
+        }
+
+        return $order;
     }
 
     private function formatPhone(string $phone): string

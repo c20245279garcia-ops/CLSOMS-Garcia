@@ -110,9 +110,10 @@ class LaundryOrderTest extends TestCase
         $this->get('/orders-list')
             ->assertInertia(fn ($page) => $page
                 ->component('laundry/Index')
-                ->has('orders', 2)
-                ->where('orders.0.customer.name', 'Updated Name')
-                ->where('orders.1.customer.name', 'Updated Name'));
+                ->has('orders.data', 2)
+                ->where('orders.total', 2)
+                ->where('orders.data.0.customer.name', 'Updated Name')
+                ->where('orders.data.1.customer.name', 'Updated Name'));
     }
 
     public function test_order_amount_above_database_limit_is_rejected_with_a_validation_message(): void
@@ -134,7 +135,7 @@ class LaundryOrderTest extends TestCase
             ],
         ])->assertRedirect('/create-order')
             ->assertSessionHasErrors([
-                'items' => 'This order amount is too high to be valid. Please enter a realistic laundry weight.',
+                'items.0.weight_kg' => 'This order amount is too high to be valid. Please enter a realistic laundry weight.',
             ]);
 
         $this->assertDatabaseCount('laundry_orders', 0);
