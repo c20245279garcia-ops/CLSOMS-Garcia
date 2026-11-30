@@ -4,12 +4,16 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\LaundryOrderController;
 use App\Http\Controllers\DeliveryController;
+use App\Services\DashboardSummaryService;
 
 // Added the ->name() here
 Route::get('/create-order', [LaundryOrderController::class, 'create'])->name('orders.create');
 
 Route::post('/orders', [LaundryOrderController::class, 'store'])->name('orders.store');
 Route::get('/orders-list', [LaundryOrderController::class, 'index'])->name('orders.index');
+Route::get('/orders/{order}/edit', [LaundryOrderController::class, 'edit'])->name('orders.edit');
+Route::patch('/orders/{order}', [LaundryOrderController::class, 'updatePage'])->name('orders.update');
+Route::delete('/orders/{order}', [LaundryOrderController::class, 'destroy'])->name('orders.destroy');
 Route::get('/deliveries', [DeliveryController::class, 'indexPage'])->name('deliveries.index');
 Route::patch('/deliveries/{delivery}', [DeliveryController::class, 'updatePage'])->name('deliveries.update');
 
@@ -18,8 +22,10 @@ Route::get('/', function () {
 })->name('home');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('dashboard', function () {
-        return Inertia::render('dashboard');
+    Route::get('dashboard', function (DashboardSummaryService $summaryService) {
+        return Inertia::render('dashboard', [
+            'summary' => $summaryService->get(),
+        ]);
     })->name('dashboard');
 });
 

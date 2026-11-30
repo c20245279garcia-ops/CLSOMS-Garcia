@@ -74,9 +74,7 @@ class LaundryOrderService
                 'total_amount' => $grandTotal,
             ], $detailsData);
 
-            $deliveryDate = Carbon::parse($validatedData['pickup_date'])
-                ->addDays($expressService ? 1 : 2)
-                ->toDateString();
+            $deliveryDate = Carbon::parse($validatedData['pickup_date'])->toDateString();
 
             $order->delivery()->create([
                 'delivery_date' => $deliveryDate,
@@ -84,6 +82,97 @@ class LaundryOrderService
             ]);
 
             return $order->load(['customer', 'orderDetails.serviceType', 'delivery']);
+        });
+    }
+
+    public function updateOrder(LaundryOrder $order, array $validatedData): void
+    {
+        DB::transaction(function () use ($order, $validatedData) {
+            $phone = $this->formatPhone($validatedData['contact_number']);
+
+            if (strlen($phone) < 10 || strlen($phone) > 11) {
+                throw ValidationException::withMessages([
+                    'contact_number' => 'Enter a valid contact number using 10–11 digits.',
+                ]);
+            }
+
+            $subtotal = 0;
+            $detailsData = [];
+
+            foreach ($validatedData['items'] as $item) {
+                $service = ServiceType::findOrFail($item['service_type_id']);
+                $lineSubtotal = round((float) $service->price_per_kg * (float) $item['weight_kg'], 2);
+
+                if (!is_finite($lineSubtotal) || $lineSubtotal > self::MAX_ORDER_AMOUNT || $subtotal > self::MAX_ORDER_AMOUNT - $lineSubtotal) {
+                    throw ValidationException::withMessages([
+                        'items' => 'This order amount is too high to be valid. Please enter a realistic laundry weight.',
+                    ]);
+                }
+
+                $subtotal += $lineSubtotal;
+                $detailsData[] = [
+                    'service_type_id' => $service->id,
+                    'weight' => $item['weight_kg'],
+                    'subtotal' => $lineSubtotal,
+                ];
+            }
+
+            $grandTotal = round($subtotal + (float) $order->express_fee, 2);
+            if ($grandTotal > self::MAX_ORDER_AMOUNT) {
+                throw ValidationException::withMessages([
+                    'items' => 'This order amount is too high to be valid. Please enter a realistic laundry weight.',
+                ]);
+            }
+
+            $order->customer()->update([
+                'name' => Str::title(preg_replace('/\s+/', ' ', trim($validatedData['customer_name'])) ?? ''),
+                'phone' => $phone,
+            ]);
+
+            $delivery = $order->delivery;
+            $orderStatus = $validatedData['status'];
+            $paymentStatus = $validatedData['payment_status'];
+            $isCancelled = $orderStatus === 'cancelled' || $delivery?->delivery_status === 'cancelled';
+
+            if ($isCancelled) {
+                $orderStatus = 'cancelled';
+                $paymentStatus = 'Refunded';
+            } elseif ($delivery?->delivery_status === 'unassigned') {
+                $orderStatus = 'pending';
+            } elseif (in_array($delivery?->delivery_status, ['in_transit', 'rescheduled'], true)) {
+                $orderStatus = 'processing';
+            } elseif ($delivery?->delivery_status === 'delivered') {
+                $orderStatus = 'completed';
+                $paymentStatus = 'Paid';
+            }
+
+            $order->update([
+                'status' => $orderStatus,
+                'payment_status' => $paymentStatus,
+                'pickup_date' => $validatedData['pickup_date'],
+                'total_amount' => $grandTotal,
+            ]);
+
+            $order->orderDetails()->delete();
+            foreach ($detailsData as $detail) {
+                $order->orderDetails()->create($detail);
+            }
+
+            $deliveryDate = Carbon::parse($validatedData['pickup_date'])->toDateString();
+
+            if ($delivery) {
+                $deliveryUpdates = ['delivery_date' => $deliveryDate];
+                if ($isCancelled) {
+                    $deliveryUpdates['delivery_status'] = 'cancelled';
+                    $deliveryUpdates['delivered_at'] = null;
+                }
+                $delivery->update($deliveryUpdates);
+            } else {
+                $order->delivery()->create([
+                    'delivery_date' => $deliveryDate,
+                    'delivery_status' => $isCancelled ? 'cancelled' : 'unassigned',
+                ]);
+            }
         });
     }
 

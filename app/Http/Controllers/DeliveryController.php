@@ -18,8 +18,10 @@ class DeliveryController extends Controller
 
     public function indexPage(): Response
     {
-        $deliveries = Delivery::with(['order.customer', 'order.orderDetails.serviceType'])
-            ->latest()
+        $deliveries = Delivery::whereHas('order')
+            ->with(['order.customer', 'order.orderDetails.serviceType'])
+            ->orderBy('delivery_date')
+            ->orderBy('id')
             ->paginate(15);
 
         return Inertia::render('deliveries/Index', [
@@ -29,36 +31,24 @@ class DeliveryController extends Controller
 
     public function updatePage(UpdateDeliveryRequest $request, Delivery $delivery): RedirectResponse
     {
-        $validated = $request->validated();
-        $payload = [];
-
-        if (array_key_exists('delivery_date', $validated)) {
-            $payload['delivery_date'] = $validated['delivery_date'];
-        }
-
-        if (array_key_exists('delivery_status', $validated)) {
-            $payload['delivery_status'] = $validated['delivery_status'];
-            $payload['delivered_at'] = $validated['delivery_status'] === 'delivered'
-                ? ($delivery->delivered_at ?? now())
-                : null;
-        }
-
-        $delivery->update($payload);
+        $this->service->updateDelivery($delivery->id, $request->validated());
 
         return redirect()->back()->with('success', 'Delivery updated successfully!');
     }
 
     public function index(): JsonResponse
     {
-       $deliveries = Delivery::with(['order.customer', 'order.orderDetails.serviceType'])
-                              ->latest('delivery_id')
+       $deliveries = Delivery::whereHas('order')
+                              ->with(['order.customer', 'order.orderDetails.serviceType'])
+                              ->orderBy('delivery_date')
+                              ->orderBy('id')
                               ->paginate(10);
         return response()->json($deliveries);
     }
 
     public function create(): JsonResponse
     {
-        // orders without an existing delivery
+        
         $orders = LaundryOrder::doesntHave('delivery')
             ->latest('pickup_date') // Optimization: Show newest pickups first
             ->get(['id', 'order_id', 'pickup_date']); // Optimization: Added 'id' for React keys

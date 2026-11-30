@@ -1,22 +1,50 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { LaundrySummaryCards, type LaundrySummary } from '@/components/laundry-summary-cards';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
-import { Head, Link } from '@inertiajs/react';
-import { ClipboardList, Plus } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { Archive, ClipboardList, Eye, MoreHorizontal, Pencil, Plus } from 'lucide-react';
+import { useState } from 'react';
 
 interface Order {
     id: number;
     order_id?: number;
-    customer?: { name?: string | null } | null;
+    customer?: { name?: string | null; phone?: string | null } | null;
     status?: string | null;
+    payment_status?: string | null;
+    pickup_date?: string | null;
+    express_service?: boolean;
+    express_fee?: string | number | null;
+    delivery?: { delivery_status?: string | null; delivery_date?: string | null } | null;
+    order_details?: {
+        id: number;
+        weight: string | number;
+        subtotal: string | number;
+        service_type?: { name?: string | null } | null;
+    }[];
     grand_total?: string | number | null;
     total_amount?: string | number | null;
     created_at?: string | null;
 }
 
 interface IndexProps {
+    summary: LaundrySummary;
     orders: {
         data: Order[];
         links: {
@@ -40,6 +68,12 @@ const statusStyles: Record<string, string> = {
     cancelled: 'border-destructive/20 bg-destructive/10 text-destructive',
 };
 
+const paymentStatusStyles: Record<string, string> = {
+    unpaid: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300',
+    paid: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300',
+    refunded: 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-300',
+};
+
 function formatCurrency(amount: string | number | null | undefined) {
     const value = Number(amount ?? 0);
 
@@ -57,7 +91,23 @@ function formatDate(value: string | null | undefined) {
     return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(date);
 }
 
-export default function Index({ orders }: IndexProps) {
+function formatStatus(status: string) {
+    return status
+        .split('_')
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(' ');
+}
+
+export default function Index({ orders, summary }: IndexProps) {
+    const [viewingOrder, setViewingOrder] = useState<Order | null>(null);
+
+    const archiveOrder = (order: Order) => {
+        const orderNumber = order.order_id ?? order.id;
+        if (window.confirm(`Archive order #${orderNumber}? It will be hidden from the active order and delivery lists.`)) {
+            router.delete(`/orders/${order.id}`, { preserveScroll: true });
+        }
+    };
+
     return (
         <AppLayout
             breadcrumbs={[
@@ -81,6 +131,8 @@ export default function Index({ orders }: IndexProps) {
                         </Link>
                     </Button>
                 </div>
+
+                <LaundrySummaryCards summary={summary} />
 
                 <Card>
                     <CardHeader className="border-b px-5 py-4 sm:px-6">
@@ -122,8 +174,11 @@ export default function Index({ orders }: IndexProps) {
                                                 <TableHead className="pl-6">Order</TableHead>
                                                 <TableHead>Customer</TableHead>
                                                 <TableHead>Status</TableHead>
+                                                <TableHead>Payment status</TableHead>
+                                                <TableHead>Delivery status</TableHead>
                                                 <TableHead>Total</TableHead>
                                                 <TableHead className="pr-6 text-right">Date created</TableHead>
+                                                <TableHead className="pr-6 text-right">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -140,11 +195,70 @@ export default function Index({ orders }: IndexProps) {
                                                                 {status}
                                                             </Badge>
                                                         </TableCell>
+                                                        <TableCell>
+                                                            <Badge
+                                                                variant="outline"
+                                                                className={
+                                                                    paymentStatusStyles[order.payment_status?.toLowerCase() ?? 'unpaid'] ??
+                                                                    'border-muted bg-muted text-muted-foreground'
+                                                                }
+                                                            >
+                                                                {order.payment_status ?? 'Unpaid'}
+                                                            </Badge>
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {order.delivery?.delivery_status ? (
+                                                                <Badge
+                                                                    variant="outline"
+                                                                    className={
+                                                                        statusStyles[order.delivery.delivery_status.toLowerCase()] ??
+                                                                        'border-muted bg-muted text-muted-foreground'
+                                                                    }
+                                                                >
+                                                                    {formatStatus(order.delivery.delivery_status)}
+                                                                </Badge>
+                                                            ) : (
+                                                                <span className="text-muted-foreground">Not scheduled</span>
+                                                            )}
+                                                        </TableCell>
                                                         <TableCell className="tabular-nums">
                                                             {formatCurrency(order.grand_total ?? order.total_amount)}
                                                         </TableCell>
                                                         <TableCell className="text-muted-foreground pr-6 text-right">
                                                             {formatDate(order.created_at)}
+                                                        </TableCell>
+                                                        <TableCell className="pr-6 text-right">
+                                                            <DropdownMenu>
+                                                                <DropdownMenuTrigger asChild>
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="icon"
+                                                                        aria-label={`Actions for order #${order.order_id ?? order.id}`}
+                                                                    >
+                                                                        <MoreHorizontal aria-hidden="true" />
+                                                                    </Button>
+                                                                </DropdownMenuTrigger>
+                                                                <DropdownMenuContent align="end">
+                                                                    <DropdownMenuItem onSelect={() => setViewingOrder(order)}>
+                                                                        <Eye aria-hidden="true" />
+                                                                        View
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuItem asChild>
+                                                                        <Link href={`/orders/${order.id}/edit`}>
+                                                                            <Pencil aria-hidden="true" />
+                                                                            Edit
+                                                                        </Link>
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuSeparator />
+                                                                    <DropdownMenuItem
+                                                                        className="text-destructive focus:text-destructive"
+                                                                        onSelect={() => archiveOrder(order)}
+                                                                    >
+                                                                        <Archive aria-hidden="true" />
+                                                                        Archive
+                                                                    </DropdownMenuItem>
+                                                                </DropdownMenuContent>
+                                                            </DropdownMenu>
                                                         </TableCell>
                                                     </TableRow>
                                                 );
@@ -178,6 +292,73 @@ export default function Index({ orders }: IndexProps) {
                     </CardContent>
                 </Card>
             </main>
+            <Dialog open={viewingOrder !== null} onOpenChange={(open) => !open && setViewingOrder(null)}>
+                {viewingOrder && (
+                    <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+                        <DialogHeader>
+                            <DialogTitle>Order #{viewingOrder.order_id ?? viewingOrder.id}</DialogTitle>
+                            <DialogDescription>Customer and service information for this laundry order.</DialogDescription>
+                        </DialogHeader>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <p className="text-muted-foreground text-sm">Customer</p>
+                                <p className="font-medium">{viewingOrder.customer?.name || 'Unknown customer'}</p>
+                            </div>
+                            <div>
+                                <p className="text-muted-foreground text-sm">Contact number</p>
+                                <p className="font-medium">{viewingOrder.customer?.phone || '—'}</p>
+                            </div>
+                            <div>
+                                <p className="text-muted-foreground text-sm">Order status</p>
+                                <p className="font-medium">{formatStatus(viewingOrder.status?.trim() || 'pending')}</p>
+                            </div>
+                            <div>
+                                <p className="text-muted-foreground text-sm">Payment status</p>
+                                <p className="font-medium">{viewingOrder.payment_status ?? 'Unpaid'}</p>
+                            </div>
+                            <div>
+                                <p className="text-muted-foreground text-sm">Delivery status</p>
+                                <p className="font-medium">
+                                    {viewingOrder.delivery?.delivery_status
+                                        ? formatStatus(viewingOrder.delivery.delivery_status)
+                                        : 'Not scheduled'}
+                                </p>
+                            </div>
+                            <div>
+                                <p className="text-muted-foreground text-sm">Pickup date</p>
+                                <p className="font-medium">{formatDate(viewingOrder.pickup_date)}</p>
+                            </div>
+                            <div>
+                                <p className="text-muted-foreground text-sm">Delivery date</p>
+                                <p className="font-medium">{formatDate(viewingOrder.delivery?.delivery_date)}</p>
+                            </div>
+                        </div>
+                        {viewingOrder.order_details && viewingOrder.order_details.length > 0 && (
+                            <div className="space-y-2 border-t pt-4">
+                                <h2 className="text-sm font-semibold">Service items</h2>
+                                {viewingOrder.order_details.map((item) => (
+                                    <div key={item.id} className="flex justify-between gap-4 text-sm">
+                                        <span>
+                                            {item.service_type?.name ?? 'Laundry service'} · {item.weight} kg
+                                        </span>
+                                        <span className="tabular-nums">{formatCurrency(item.subtotal)}</span>
+                                    </div>
+                                ))}
+                                {viewingOrder.express_service && (
+                                    <div className="flex justify-between gap-4 text-sm">
+                                        <span>Express service fee</span>
+                                        <span className="tabular-nums">{formatCurrency(viewingOrder.express_fee)}</span>
+                                    </div>
+                                )}
+                                <div className="flex justify-between border-t pt-2 font-semibold">
+                                    <span>Total</span>
+                                    <span>{formatCurrency(viewingOrder.grand_total ?? viewingOrder.total_amount)}</span>
+                                </div>
+                            </div>
+                        )}
+                    </DialogContent>
+                )}
+            </Dialog>
         </AppLayout>
     );
 }

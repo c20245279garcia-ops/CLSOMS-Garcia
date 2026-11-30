@@ -4,8 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { Truck } from 'lucide-react';
+import { useState } from 'react';
 
 interface Delivery {
     id: number;
@@ -33,6 +34,7 @@ interface DeliveriesProps {
 
 const statusStyles: Record<string, string> = {
     unassigned: 'border-amber-200 bg-amber-50 text-amber-700',
+    rescheduled: 'border-violet-200 bg-violet-50 text-violet-700',
     in_transit: 'border-blue-200 bg-blue-50 text-blue-700',
     delivered: 'border-emerald-200 bg-emerald-50 text-emerald-700',
     cancelled: 'border-destructive/20 bg-destructive/10 text-destructive',
@@ -56,15 +58,17 @@ function formatDate(value: string | null) {
 
 function DeliveryRow({ delivery }: { delivery: Delivery }) {
     const status = delivery.delivery_status?.trim() || 'unassigned';
-    const { patch, data, setData, processing } = useForm({
-        delivery_status: status,
-    });
+    const [deliveryStatus, setDeliveryStatus] = useState(status);
+    const [processing, setProcessing] = useState(false);
 
     const saveStatus = (value: string) => {
-        setData('delivery_status', value);
-        patch(`/deliveries/${delivery.id}`, {
+        const previousStatus = deliveryStatus;
+        setDeliveryStatus(value);
+        setProcessing(true);
+        router.patch(`/deliveries/${delivery.id}`, { delivery_status: value }, {
             preserveScroll: true,
-            data: { delivery_status: value },
+            onError: () => setDeliveryStatus(previousStatus),
+            onFinish: () => setProcessing(false),
         });
     };
 
@@ -74,12 +78,13 @@ function DeliveryRow({ delivery }: { delivery: Delivery }) {
             <TableCell>{delivery.order?.customer?.name || 'Unknown customer'}</TableCell>
             <TableCell>{formatDate(delivery.delivery_date)}</TableCell>
             <TableCell>
-                <Select value={data.delivery_status} onValueChange={saveStatus} disabled={processing}>
+                <Select value={deliveryStatus} onValueChange={saveStatus} disabled={processing}>
                     <SelectTrigger className="w-40">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                         <SelectItem value="unassigned">Unassigned</SelectItem>
+                        <SelectItem value="rescheduled">Rescheduled</SelectItem>
                         <SelectItem value="in_transit">In Transit</SelectItem>
                         <SelectItem value="delivered">Delivered</SelectItem>
                         <SelectItem value="cancelled">Cancelled</SelectItem>
@@ -87,8 +92,8 @@ function DeliveryRow({ delivery }: { delivery: Delivery }) {
                 </Select>
             </TableCell>
             <TableCell className="pr-6">
-                <Badge variant="outline" className={statusStyles[data.delivery_status] ?? 'border-muted bg-muted'}>
-                    {formatStatus(data.delivery_status)}
+                <Badge variant="outline" className={statusStyles[deliveryStatus] ?? 'border-muted bg-muted'}>
+                    {formatStatus(deliveryStatus)}
                 </Badge>
             </TableCell>
         </TableRow>

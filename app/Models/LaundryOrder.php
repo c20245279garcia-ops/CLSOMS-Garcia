@@ -6,14 +6,18 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class LaundryOrder extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'laundry_orders';
 
     protected $fillable = [
         'customer_id',
         'status',
+        'payment_status',
         'pickup_date',
         'express_service',
         'express_fee',

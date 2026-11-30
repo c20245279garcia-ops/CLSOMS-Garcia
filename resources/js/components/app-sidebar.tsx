@@ -18,14 +18,14 @@ const mainNavItems: NavItem[] = [
         icon: ClipboardList,
     },
     {
-        title: 'Create order',
-        url: '/create-order',
-        icon: Plus,
-    },
-    {
         title: 'Deliveries',
         url: '/deliveries',
         icon: Truck,
+    },
+    {
+        title: 'Create order',
+        url: '/create-order',
+        icon: Plus,
     },
 ];
 

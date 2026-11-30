@@ -63,12 +63,9 @@ class DomainService
         ];
     }
 
-    public function calculateDeliveryDate(string $pickupDate, bool $expressService): string
+    public function calculateDeliveryDate(string $pickupDate): string
     {
-        $pickup = Carbon::parse($pickupDate);
-        return $expressService
-            ? $pickup->copy()->addDay()->toDateString()
-            : $pickup->copy()->addDays(2)->toDateString();
+        return Carbon::parse($pickupDate)->toDateString();
     }
 
     public function createLaundryOrder(array $data): LaundryOrder
@@ -102,7 +99,7 @@ class DomainService
 
             Delivery::create([
                 'order_id'      => $order->order_id,
-                'delivery_date' => $this->calculateDeliveryDate($data['pickup_date'], $express),
+                'delivery_date' => $this->calculateDeliveryDate($data['pickup_date']),
             ]);
 
             return $order->load('customer', 'orderDetails.serviceType', 'delivery');
@@ -119,6 +116,11 @@ class DomainService
             if (isset($data['pickup_date']))    $payload['pickup_date'] = $data['pickup_date'];
 
             $order->update($payload);
+            if (isset($data['pickup_date']) && $order->delivery) {
+                $order->delivery->update([
+                    'delivery_date' => $this->calculateDeliveryDate($data['pickup_date']),
+                ]);
+            }
             return $order->fresh()->load('customer', 'orderDetails.serviceType', 'delivery');
         });
     }
@@ -127,16 +129,13 @@ class DomainService
     {
         return DB::transaction(function () use ($data) {
             $order = LaundryOrder::findOrFail($data['laundry_order_id']);
-            if (empty($data['delivery_date']) && !$order->pickup_date) {
+            if (!$order->pickup_date) {
                 throw ValidationException::withMessages([
                     'laundry_order_id' => 'The order needs a pickup date before a delivery can be scheduled.',
                 ]);
             }
 
-            $deliveryDate = $data['delivery_date'] ?? $this->calculateDeliveryDate(
-                $order->pickup_date->toDateString(),
-                $order->express_service
-            );
+            $deliveryDate = $this->calculateDeliveryDate(Carbon::parse($order->pickup_date)->toDateString());
 
             return $order->delivery()->create([
                 'delivery_date' => $deliveryDate,
@@ -149,7 +148,42 @@ class DomainService
     {
         return DB::transaction(function () use ($deliveryId, $data) {
             $delivery = Delivery::findOrFail($deliveryId);
-            $delivery->update(['delivery_date' => $data['delivery_date']]);
+
+            $payload = [];
+            if (array_key_exists('delivery_date', $data)) {
+                $orderPickupDate = $delivery->order?->pickup_date;
+                $payload['delivery_date'] = $orderPickupDate
+                    ? $this->calculateDeliveryDate(Carbon::parse($orderPickupDate)->toDateString())
+                    : $data['delivery_date'];
+            }
+            if (array_key_exists('delivery_status', $data)) {
+                $payload['delivery_status'] = $data['delivery_status'];
+                $payload['delivered_at'] = $data['delivery_status'] === 'delivered'
+                    ? ($delivery->delivered_at ?? now())
+                    : null;
+            }
+            $delivery->update($payload);
+
+            if (array_key_exists('delivery_status', $data) && $delivery->order) {
+                $orderStatus = [
+                    'unassigned' => 'pending',
+                    'rescheduled' => 'processing',
+                    'in_transit' => 'processing',
+                    'delivered' => 'completed',
+                    'cancelled' => 'cancelled',
+                ][$data['delivery_status']] ?? null;
+
+                if ($orderStatus !== null) {
+                    $orderUpdates = ['status' => $orderStatus];
+                    if ($data['delivery_status'] === 'delivered') {
+                        $orderUpdates['payment_status'] = 'Paid';
+                    } elseif ($data['delivery_status'] === 'cancelled') {
+                        $orderUpdates['payment_status'] = 'Refunded';
+                    }
+                    $delivery->order->update($orderUpdates);
+                }
+            }
+
             return $delivery->fresh();
         });
     }

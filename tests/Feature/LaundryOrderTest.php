@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Customer;
+use App\Models\Delivery;
 use App\Models\ServiceType;
 use App\Models\LaundryOrder;
 use Carbon\Carbon;
@@ -25,6 +27,219 @@ class LaundryOrderTest extends TestCase
                 ->component('laundry/Create')
                 ->has('serviceTypes', 1)
                 ->where('serviceTypes.0.name', 'Dry Clean'));
+    }
+
+    public function test_order_can_be_viewed_and_edited(): void
+    {
+        $serviceType = ServiceType::create([
+            'name' => 'Wash & Fold',
+            'price_per_kg' => 50,
+        ]);
+        $customer = Customer::create([
+            'name' => 'Test Customer',
+            'phone' => '9987654321',
+            'address' => 'N/A',
+        ]);
+        $order = LaundryOrder::create([
+            'customer_id' => $customer->id,
+            'status' => 'pending',
+            'pickup_date' => now()->addDay()->toDateString(),
+            'total_amount' => 150,
+        ]);
+        $order->orderDetails()->create([
+            'service_type_id' => $serviceType->id,
+            'weight' => 3,
+            'subtotal' => 150,
+        ]);
+        Delivery::create([
+            'laundry_order_id' => $order->id,
+            'delivery_date' => now()->addDays(3)->toDateString(),
+            'delivery_status' => 'unassigned',
+        ]);
+
+        $this->get("/orders/{$order->id}/edit")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('laundry/Edit')
+                ->where('order.customer.name', 'Test Customer'));
+
+        $pickupDate = now()->addDays(5)->toDateString();
+        $this->patch("/orders/{$order->id}", [
+            'customer_name' => 'Updated Customer',
+            'contact_number' => '09987654321',
+            'pickup_date' => $pickupDate,
+            'status' => 'processing',
+            'payment_status' => 'Unpaid',
+            'items' => [
+                [
+                    'service_type_id' => (string) $serviceType->id,
+                    'weight_kg' => '4',
+                ],
+            ],
+        ])->assertRedirect('/orders-list')
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('customers', [
+            'id' => $customer->id,
+            'name' => 'Updated Customer',
+            'phone' => '9987654321',
+        ]);
+        $this->assertDatabaseHas('laundry_orders', [
+            'id' => $order->id,
+            'status' => 'pending',
+            'pickup_date' => Carbon::parse($pickupDate)->startOfDay()->toDateTimeString(),
+            'total_amount' => 200,
+        ]);
+        $this->assertDatabaseHas('order_details', [
+            'laundry_order_id' => $order->id,
+            'service_type_id' => $serviceType->id,
+            'weight' => 4,
+            'subtotal' => 200,
+        ]);
+        $this->assertDatabaseHas('deliveries', [
+            'laundry_order_id' => $order->id,
+            'delivery_date' => Carbon::parse($pickupDate)->startOfDay()->toDateTimeString(),
+            'delivery_status' => 'unassigned',
+        ]);
+    }
+
+    public function test_editing_a_delivered_order_keeps_it_paid_and_completed(): void
+    {
+        $serviceType = ServiceType::create([
+            'name' => 'Wash & Fold',
+            'price_per_kg' => 50,
+        ]);
+        $customer = Customer::create([
+            'name' => 'Test Customer',
+            'phone' => '9987654323',
+            'address' => 'N/A',
+        ]);
+        $order = LaundryOrder::create([
+            'customer_id' => $customer->id,
+            'status' => 'processing',
+            'payment_status' => 'Unpaid',
+            'pickup_date' => now()->addDay()->toDateString(),
+            'total_amount' => 100,
+        ]);
+        $order->orderDetails()->create([
+            'service_type_id' => $serviceType->id,
+            'weight' => 2,
+            'subtotal' => 100,
+        ]);
+        Delivery::create([
+            'laundry_order_id' => $order->id,
+            'delivery_date' => now()->addDays(3)->toDateString(),
+            'delivery_status' => 'delivered',
+        ]);
+
+        $this->patch("/orders/{$order->id}", [
+            'customer_name' => 'Test Customer',
+            'contact_number' => '9987654323',
+            'pickup_date' => now()->addDay()->toDateString(),
+            'status' => 'processing',
+            'payment_status' => 'Unpaid',
+            'items' => [
+                [
+                    'service_type_id' => (string) $serviceType->id,
+                    'weight_kg' => '2',
+                ],
+            ],
+        ])->assertRedirect('/orders-list');
+
+        $this->assertDatabaseHas('laundry_orders', [
+            'id' => $order->id,
+            'status' => 'completed',
+            'payment_status' => 'Paid',
+        ]);
+    }
+
+    public function test_cancelling_an_order_cancels_its_delivery_and_refunds_payment(): void
+    {
+        $serviceType = ServiceType::create([
+            'name' => 'Wash & Fold',
+            'price_per_kg' => 50,
+        ]);
+        $customer = Customer::create([
+            'name' => 'Cancel Customer',
+            'phone' => '9987654326',
+            'address' => 'N/A',
+        ]);
+        $order = LaundryOrder::create([
+            'customer_id' => $customer->id,
+            'status' => 'processing',
+            'payment_status' => 'Paid',
+            'pickup_date' => now()->addDay()->toDateString(),
+            'total_amount' => 100,
+        ]);
+        $order->orderDetails()->create([
+            'service_type_id' => $serviceType->id,
+            'weight' => 2,
+            'subtotal' => 100,
+        ]);
+        $delivery = Delivery::create([
+            'laundry_order_id' => $order->id,
+            'delivery_date' => now()->addDays(2)->toDateString(),
+            'delivery_status' => 'in_transit',
+        ]);
+
+        $this->patch("/orders/{$order->id}", [
+            'customer_name' => 'Cancel Customer',
+            'contact_number' => '9987654326',
+            'pickup_date' => now()->addDay()->toDateString(),
+            'status' => 'cancelled',
+            'payment_status' => 'Paid',
+            'items' => [
+                [
+                    'service_type_id' => (string) $serviceType->id,
+                    'weight_kg' => '2',
+                ],
+            ],
+        ])->assertRedirect('/orders-list');
+
+        $this->assertDatabaseHas('laundry_orders', [
+            'id' => $order->id,
+            'status' => 'cancelled',
+            'payment_status' => 'Refunded',
+        ]);
+        $this->assertDatabaseHas('deliveries', [
+            'id' => $delivery->id,
+            'delivery_status' => 'cancelled',
+            'delivered_at' => null,
+        ]);
+    }
+
+    public function test_order_can_be_archived_without_permanently_deleting_it(): void
+    {
+        $customer = Customer::create([
+            'name' => 'Test Customer',
+            'phone' => '9987654322',
+            'address' => 'N/A',
+        ]);
+        $order = LaundryOrder::create([
+            'customer_id' => $customer->id,
+            'status' => 'pending',
+            'pickup_date' => now()->addDay()->toDateString(),
+            'total_amount' => 300,
+        ]);
+        Delivery::create([
+            'laundry_order_id' => $order->id,
+            'delivery_date' => now()->addDays(3)->toDateString(),
+            'delivery_status' => 'unassigned',
+        ]);
+
+        $this->delete("/orders/{$order->id}")
+            ->assertRedirect('/orders-list')
+            ->assertSessionHas('success');
+
+        $this->assertSoftDeleted('laundry_orders', ['id' => $order->id]);
+        $this->get('/orders-list')
+            ->assertInertia(fn ($page) => $page
+                ->component('laundry/Index')
+                ->where('orders.total', 0));
+        $this->get('/deliveries')
+            ->assertInertia(fn ($page) => $page
+                ->component('deliveries/Index')
+                ->where('deliveries.total', 0));
     }
 
     public function test_order_submission_saves_customer_order_and_selected_service(): void
@@ -61,6 +276,7 @@ class LaundryOrderTest extends TestCase
 
         $this->assertDatabaseHas('laundry_orders', [
             'status' => 'pending',
+            'payment_status' => 'Unpaid',
             'pickup_date' => Carbon::parse($pickupDate)->startOfDay()->toDateTimeString(),
             'express_service' => false,
             'express_fee' => 0,
@@ -75,7 +291,7 @@ class LaundryOrderTest extends TestCase
         ]);
 
         $this->assertDatabaseHas('deliveries', [
-            'delivery_date' => Carbon::parse($pickupDate)->addDays(2)->startOfDay()->toDateTimeString(),
+            'delivery_date' => Carbon::parse($pickupDate)->startOfDay()->toDateTimeString(),
             'delivery_status' => 'unassigned',
         ]);
     }
@@ -166,7 +382,7 @@ class LaundryOrderTest extends TestCase
         $this->assertDatabaseCount('laundry_orders', 0);
     }
 
-    public function test_express_orders_add_the_fee_and_use_the_express_delivery_date(): void
+    public function test_express_orders_add_the_fee_and_use_the_pickup_date_for_delivery(): void
     {
         $service = ServiceType::create([
             'name' => 'Wash & Fold',
@@ -195,7 +411,7 @@ class LaundryOrderTest extends TestCase
         ]);
 
         $this->assertDatabaseHas('deliveries', [
-            'delivery_date' => Carbon::parse($pickupDate)->addDay()->startOfDay()->toDateTimeString(),
+            'delivery_date' => Carbon::parse($pickupDate)->startOfDay()->toDateTimeString(),
         ]);
     }
 

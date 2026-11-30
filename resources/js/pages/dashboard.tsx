@@ -1,9 +1,14 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { LaundrySummaryCards, type LaundrySummary } from '@/components/laundry-summary-cards';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowRight, ClipboardList, Plus, Shirt, Truck } from 'lucide-react';
+
+interface DashboardProps {
+    summary: LaundrySummary;
+}
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -12,7 +17,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-export default function Dashboard() {
+export default function Dashboard({ summary }: DashboardProps) {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Dashboard" />
@@ -51,6 +56,8 @@ export default function Dashboard() {
                         className="text-primary-foreground/[0.06] absolute -right-8 -bottom-16 size-72 md:-right-2 md:size-96"
                     />
                 </section>
+
+                <LaundrySummaryCards summary={summary} />
 
                 <section aria-labelledby="quick-actions-heading" className="space-y-4">
                     <div>
