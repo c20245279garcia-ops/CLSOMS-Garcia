@@ -1,5 +1,5 @@
-import AppLogoIcon from '@/components/app-logo-icon';
 import { Link } from '@inertiajs/react';
+import { Shirt } from 'lucide-react';
 
 interface AuthLayoutProps {
     children: React.ReactNode;
@@ -10,25 +10,25 @@ interface AuthLayoutProps {
 
 export default function AuthSimpleLayout({ children, title, description }: AuthLayoutProps) {
     return (
-        <div className="bg-background flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
+        <main className="bg-background flex min-h-svh items-center justify-center px-6 py-10">
             <div className="w-full max-w-sm">
-                <div className="flex flex-col gap-8">
-                    <div className="flex flex-col items-center gap-4">
-                        <Link href={route('home')} className="flex flex-col items-center gap-2 font-medium">
-                            <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-md">
-                                <AppLogoIcon className="size-9 fill-current text-[var(--foreground)] dark:text-white" />
-                            </div>
-                            <span className="sr-only">{title}</span>
-                        </Link>
+                <Link href={route('home')} className="mb-8 inline-flex items-center gap-3">
+                    <span className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-lg">
+                        <Shirt aria-hidden="true" className="size-5" />
+                    </span>
+                    <span className="font-semibold tracking-tight">Laundry operations</span>
+                </Link>
 
-                        <div className="space-y-2 text-center">
-                            <h1 className="text-xl font-medium">{title}</h1>
-                            <p className="text-muted-foreground text-center text-sm">{description}</p>
-                        </div>
+                <section className="bg-card rounded-xl border p-6 shadow-sm sm:p-8">
+                    <div className="mb-6 space-y-2">
+                        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+                        <p className="text-muted-foreground text-sm leading-6">{description}</p>
                     </div>
                     {children}
-                </div>
+                </section>
+
+                <p className="text-muted-foreground mt-6 text-center text-xs">Laundry operations</p>
             </div>
-        </div>
+        </main>
     );
 }

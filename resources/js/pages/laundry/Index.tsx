@@ -8,18 +8,11 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { LaundrySummaryCards, type LaundrySummary } from '@/components/laundry-summary-cards';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import { Head, Link, router } from '@inertiajs/react';
-import { Archive, ClipboardList, Eye, MoreHorizontal, Pencil, Plus } from 'lucide-react';
+import { Archive, ClipboardList, Eye, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 interface Order {
@@ -228,37 +221,42 @@ export default function Index({ orders, summary }: IndexProps) {
                                                             {formatDate(order.created_at)}
                                                         </TableCell>
                                                         <TableCell className="pr-6 text-right">
-                                                            <DropdownMenu>
-                                                                <DropdownMenuTrigger asChild>
-                                                                    <Button
-                                                                        variant="ghost"
-                                                                        size="icon"
-                                                                        aria-label={`Actions for order #${order.order_id ?? order.id}`}
+                                                            <div className="flex justify-end gap-1">
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    aria-label={`View order #${order.order_id ?? order.id}`}
+                                                                    title="View order"
+                                                                    onClick={() => setViewingOrder(order)}
+                                                                >
+                                                                    <Eye aria-hidden="true" />
+                                                                </Button>
+                                                                <Button
+                                                                    asChild
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                >
+                                                                    <Link
+                                                                        href={`/orders/${order.id}/edit`}
+                                                                        aria-label={`Edit order #${order.order_id ?? order.id}`}
+                                                                        title="Edit order"
                                                                     >
-                                                                        <MoreHorizontal aria-hidden="true" />
-                                                                    </Button>
-                                                                </DropdownMenuTrigger>
-                                                                <DropdownMenuContent align="end">
-                                                                    <DropdownMenuItem onSelect={() => setViewingOrder(order)}>
-                                                                        <Eye aria-hidden="true" />
-                                                                        View
-                                                                    </DropdownMenuItem>
-                                                                    <DropdownMenuItem asChild>
-                                                                        <Link href={`/orders/${order.id}/edit`}>
-                                                                            <Pencil aria-hidden="true" />
-                                                                            Edit
-                                                                        </Link>
-                                                                    </DropdownMenuItem>
-                                                                    <DropdownMenuSeparator />
-                                                                    <DropdownMenuItem
-                                                                        className="text-destructive focus:text-destructive"
-                                                                        onSelect={() => archiveOrder(order)}
-                                                                    >
-                                                                        <Archive aria-hidden="true" />
-                                                                        Archive
-                                                                    </DropdownMenuItem>
-                                                                </DropdownMenuContent>
-                                                            </DropdownMenu>
+                                                                        <Pencil aria-hidden="true" />
+                                                                    </Link>
+                                                                </Button>
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    className="text-destructive hover:text-destructive"
+                                                                    aria-label={`Archive order #${order.order_id ?? order.id}`}
+                                                                    title="Archive order"
+                                                                    onClick={() => archiveOrder(order)}
+                                                                >
+                                                                    <Archive aria-hidden="true" />
+                                                                </Button>
+                                                            </div>
                                                         </TableCell>
                                                     </TableRow>
                                                 );

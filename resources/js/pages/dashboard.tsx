@@ -1,6 +1,6 @@
+import { LaundrySummaryCards, type LaundrySummary } from '@/components/laundry-summary-cards';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { LaundrySummaryCards, type LaundrySummary } from '@/components/laundry-summary-cards';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
