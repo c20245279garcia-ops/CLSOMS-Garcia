@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Delivery;
 use App\Models\ServiceType;
 use App\Models\LaundryOrder;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -13,6 +14,13 @@ use Tests\TestCase;
 class LaundryOrderTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create());
+    }
 
     public function test_order_form_loads_available_service_types(): void
     {
@@ -417,6 +425,8 @@ class LaundryOrderTest extends TestCase
 
     public function test_guests_can_open_login_and_registration_pages(): void
     {
+        $this->post('/logout')->assertRedirect('/');
+
         $this->get('/login')->assertOk();
         $this->get('/register')->assertOk();
     }

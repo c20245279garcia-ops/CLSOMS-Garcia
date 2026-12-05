@@ -26,9 +26,14 @@ export default function Welcome() {
                                 <Link href="/dashboard">Dashboard</Link>
                             </Button>
                         ) : (
-                            <Button asChild variant="ghost" size="sm">
-                                <Link href={route('login')}>Log in</Link>
-                            </Button>
+                            <div className="flex items-center gap-2">
+                                <Button asChild variant="ghost" size="sm">
+                                    <Link href={route('login')}>Log in</Link>
+                                </Button>
+                                <Button asChild size="sm">
+                                    <Link href={route('register')}>Register</Link>
+                                </Button>
+                            </div>
                         )}
                     </nav>
                 </header>

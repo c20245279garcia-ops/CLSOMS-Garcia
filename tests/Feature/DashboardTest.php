@@ -18,6 +18,21 @@ class DashboardTest extends TestCase
         $this->get('/dashboard')->assertRedirect('/login');
     }
 
+    public function test_guests_can_view_the_homepage_but_need_login_for_business_pages(): void
+    {
+        $this->get('/')->assertInertia(fn ($page) => $page->component('welcome'));
+        $this->get('/orders-list')->assertRedirect('/login');
+        $this->get('/create-order')->assertRedirect('/login');
+        $this->get('/deliveries')->assertRedirect('/login');
+    }
+
+    public function test_authenticated_users_can_view_the_homepage(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/')->assertInertia(fn ($page) => $page->component('welcome'));
+    }
+
     public function test_authenticated_users_can_visit_the_dashboard()
     {
         $this->actingAs($user = User::factory()->create());
